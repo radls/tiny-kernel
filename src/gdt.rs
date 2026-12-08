@@ -1,3 +1,4 @@
+use core::cell::UnsafeCell;
 use spin::Lazy;
 use x86_64::structures::gdt::{Descriptor, GlobalDescriptorTable, SegmentSelector};
 use x86_64::structures::tss::TaskStateSegment;
@@ -10,11 +11,14 @@ const STACK_SIZE: usize = 4096 * 5;
 #[repr(C, align(16))]
 struct IstStack([u8; STACK_SIZE]);
 
-static DOUBLE_FAULT_STACK: IstStack = IstStack([0; STACK_SIZE]);
+/// Must be writable: an immutable static lands in read-only `.rodata`, and the
+/// double-fault handler would triple-fault. `UnsafeCell` puts it in `.bss`.
+static DOUBLE_FAULT_STACK: SyncUnsafeCell<IstStack> =
+    SyncUnsafeCell(UnsafeCell::new(IstStack([0; STACK_SIZE])));
 
 static TSS: Lazy<TaskStateSegment> = Lazy::new(|| {
     let mut tss = TaskStateSegment::new();
-    let start = VirtAddr::from_ptr(DOUBLE_FAULT_STACK.0.as_ptr());
+    let start = VirtAddr::from_ptr(DOUBLE_FAULT_STACK.0.get().cast::<u8>());
     tss.interrupt_stack_table[DOUBLE_FAULT_IST_INDEX as usize] = start + STACK_SIZE as u64;
     tss
 });
@@ -47,3 +51,10 @@ pub fn init() {
         load_tss(GDT.1.tss_selector);
     }
 }
+
+#[repr(transparent)]
+struct SyncUnsafeCell<T>(UnsafeCell<T>);
+
+// SAFETY: the stack is only written by the CPU on exception entry onto the IST
+// stack, which is never aliased by Rust code (only its address is read, once).
+unsafe impl<T> Sync for SyncUnsafeCell<T> {}

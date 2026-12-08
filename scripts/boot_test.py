@@ -309,6 +309,11 @@ def pump(serial: socket.socket, transcript: bytearray, qemu: subprocess.Popen) -
     return False
 
 
+def failure_kind(transcript: bytearray) -> str:
+    text = transcript.decode("latin1")
+    return "kernel panic" if "KERNEL PANIC" in text or "panicked" in text else "timeout"
+
+
 def assert_no_panic(transcript: bytearray) -> None:
     text = transcript.decode("latin1")
     if "KERNEL PANIC" in text or "panicked" in text:
@@ -337,7 +342,7 @@ def wait_for(serial, transcript, needle, total_deadline, qemu) -> str:
         return wait_until(serial, transcript, total_deadline, qemu, lambda text: needle in text)
     except Fail:
         tail = transcript.decode("latin1")[-400:]
-        raise Fail(f"timeout waiting for {needle!r}; tail={tail!r}") from None
+        raise Fail(f"{failure_kind(transcript)} waiting for {needle!r}; tail={tail!r}") from None
 
 
 def run_cmd(serial, transcript, line, total_deadline, qemu, pred) -> str:
@@ -351,7 +356,7 @@ def run_cmd(serial, transcript, line, total_deadline, qemu, pred) -> str:
         return wait_until(serial, transcript, total_deadline, qemu, ready)
     except Fail:
         tail = transcript.decode("latin1")[-500:]
-        raise Fail(f"timeout after command {line!r}; tail={tail!r}") from None
+        raise Fail(f"{failure_kind(transcript)} after command {line!r}; tail={tail!r}") from None
 
 
 def wait_for_line(serial, transcript, line, total_deadline, qemu) -> None:
@@ -366,7 +371,7 @@ def wait_for_line(serial, transcript, line, total_deadline, qemu) -> None:
         )
     except Fail:
         tail = transcript.decode("latin1")[-400:]
-        raise Fail(f"timeout waiting for line {line!r}; tail={tail!r}") from None
+        raise Fail(f"{failure_kind(transcript)} waiting for line {line!r}; tail={tail!r}") from None
 
 
 def wait_for_regex(serial, transcript, pattern, total_deadline, qemu) -> str:
@@ -381,7 +386,7 @@ def wait_for_regex(serial, transcript, pattern, total_deadline, qemu) -> str:
         )
     except Fail:
         tail = transcript.decode("latin1")[-400:]
-        raise Fail(f"timeout waiting for /{pattern}/; tail={tail!r}") from None
+        raise Fail(f"{failure_kind(transcript)} waiting for /{pattern}/; tail={tail!r}") from None
 
 
 def last_uptime(transcript: bytearray) -> float:
