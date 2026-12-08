@@ -1,0 +1,20 @@
+[package]
+name = "radls-tiny-kernel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Tiny bootable x86_64 hobby kernel"
+
+[dependencies]
+bootloader = "0.9.35"
+x86_64 = "0.15.2"
+pic8259 = "0.11.0"
+uart_16550 = "0.3.2"
+spin = { version = "0.9.8", features = ["mutex", "lazy", "spin_mutex"] }
+pc-keyboard = "0.7.0"
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
