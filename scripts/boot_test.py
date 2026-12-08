@@ -419,7 +419,10 @@ def read_vga_text(monitor: socket.socket, deadline: float) -> str:
     # 80*25*2 bytes of character/attribute pairs.
     text = mon_cmd(monitor, "xp /4000bx 0xb8000", deadline)
     (VERIFY_OUT / "vga.xp").write_text(text)
-    bytes_ = [int(part, 16) for part in re.findall(r"0x([0-9a-fA-F]{2})", text)]
+    bytes_ = []
+    for line in text.splitlines():
+        if re.match(r"^[0-9a-fA-F]+:", line.strip()):
+            bytes_.extend(int(part, 16) for part in re.findall(r"0x([0-9a-fA-F]{2})", line))
     if len(bytes_) < 4000:
         raise Fail(f"VGA dump short: {len(bytes_)} bytes")
     chars = []
